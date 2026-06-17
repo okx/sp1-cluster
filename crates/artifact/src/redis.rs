@@ -9,8 +9,14 @@ use sp1_prover_types::{ArtifactClient, ArtifactId, ArtifactType};
 use tokio::task::JoinSet;
 use tracing::{instrument, Instrument};
 
-const CHUNK_SIZE: usize = 32 * 1024 * 1024;
 const ARTIFACT_TIMEOUT_SECONDS: u64 = 4 * 60 * 60; // 4 hours
+
+fn chunk_size() -> usize {
+    std::env::var("CLUSTER_REDIS_CHUNK_SIZE")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(32 * 1024 * 1024)
+}
 
 /// FNV-1a hash
 #[inline]
@@ -146,7 +152,7 @@ impl RedisArtifactClient {
         let key = key.to_string();
         let size = serialized.len();
 
-        if serialized.len() <= CHUNK_SIZE {
+        if serialized.len() <= chunk_size() {
             let mut options = SetOptions::default();
             if !matches!(artifact_type, ArtifactType::Program) {
                 options = options.with_expiration(SetExpiry::EX(ARTIFACT_TIMEOUT_SECONDS));
@@ -157,7 +163,7 @@ impl RedisArtifactClient {
                 .map_err(|e| backoff::Error::transient(e.into()))?;
         } else {
             drop(conn);
-            let chunks = serialized.chunks(CHUNK_SIZE);
+            let chunks = serialized.chunks(chunk_size());
             let mut join_set = JoinSet::new();
 
             // Upload chunks in parallel
