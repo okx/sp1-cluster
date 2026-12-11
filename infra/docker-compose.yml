@@ -22,7 +22,6 @@ services:
   postgresql:
     image: bitnamisecure/postgresql:latest
     environment:
-      - POSTGRES_PASSWORD=postgrespassword
       - POSTGRES_USER=postgres
       - POSTGRES_DB=postgres
     volumes:
